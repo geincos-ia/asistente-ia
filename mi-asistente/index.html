@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IA - Asistente de Negociación</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --bg-color: #f4f7f6;
+            --text-color: #333;
+            --ai-msg-bg: #fff;
+            --user-msg-bg: #e1f5fe;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* Contenedor principal del chat */
+        #chat-container {
+            width: 100%;
+            height: 100%;
+            background-color: #fff;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Encabezado */
+        #chat-header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 15px;
+            font-weight: bold;
+            font-size: 1.1em;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* Área de mensajes */
+        #chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        /* Estilo de los mensajes */
+        .message {
+            max-width: 85%;
+            padding: 10px 15px;
+            border-radius: 10px;
+            font-size: 0.95em;
+            line-height: 1.4;
+            position: relative;
+        }
+
+        .ai-message {
+            background-color: var(--ai-msg-bg);
+            align-self: flex-start;
+            border-left: 4px solid var(--primary-color);
+            border-top-left-radius: 0;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .user-message {
+            background-color: var(--user-msg-bg);
+            align-self: flex-end;
+            border-top-right-radius: 0;
+            color: #01579b;
+            font-size: 0.85em; /* Un poco más pequeño para diferenciar */
+        }
+
+        .message-sender {
+            font-weight: bold;
+            font-size: 0.8em;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        /* Área de botones rápidos */
+        #quick-replies {
+            padding: 10px 15px;
+            background-color: #f9f9f9;
+            border-top: 1px solid #eee;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .quick-btn {
+            background-color: #fff;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            padding: 6px 12px;
+            font-size: 0.85em;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #555;
+        }
+
+        .quick-btn:hover {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+
+        /* Área de entrada de texto */
+        #input-area {
+            padding: 15px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+            background-color: #fff;
+        }
+
+        #user-input {
+            flex: 1;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            outline: none;
+            font-size: 0.95em;
+        }
+
+        #user-input:focus {
+            border-color: var(--primary-color);
+        }
+
+        #send-btn {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        #send-btn:hover {
+            background-color: #0056b3;
+        }
+
+        /* Indicador de carga */
+        .typing-indicator {
+            font-style: italic;
+            color: #888;
+            font-size: 0.8em;
+            margin-left: 15px;
+            display: none; /* Oculto por defecto */
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="chat-container">
+    <div id="chat-header">🛰️ Copiloto de Cierre IA</div>
+    
+    <div id="chat-messages">
+        <div class="message ai-message">
+            <span class="message-sender">IA Asistente:</span>
+            ¡Listo para la llamada! Escribe la objeción del cliente o usa los botones rápidos.
+        </div>
+    </div>
+
+    <div class="typing-indicator" id="typing-indicator">La IA está respondiendo...</div>
+
+    <div id="quick-replies">
+        <button class="quick-btn" onclick="sendQuickReply('No tengo dinero ahora')">💸 No tengo dinero</button>
+        <button class="quick-btn" onclick="sendQuickReply('Llamame el proximo mes')">📅 Próximo mes</button>
+        <button class="quick-btn" onclick="sendQuickReply('Me quedé sin empleo')">🚫 Sin empleo</button>
+        <button class="quick-btn" onclick="sendQuickReply('Es mucha plata de interes')">📈 Mucho interés</button>
+        <button class="quick-btn" onclick="sendQuickReply('Ya pagué una parte')">✅ Ya pagué algo</button>
+    </div>
+
+    <div id="input-area">
+        <input type="text" id="user-input" placeholder="Escribe la objeción del cliente..." onkeypress="handleKeyPress(event)">
+        <button id="send-btn" onclick="sendMessage()">Enviar</button>
+    </div>
+</div>
+
+<script>
+    const messagesContainer = document.getElementById('chat-messages');
+    const userInput = document.getElementById('user-input');
+    const typingIndicator = document.getElementById('typing-indicator');
+
+    // Función para enviar un mensaje desde el campo de texto
+    function sendMessage() {
+        const text = userInput.value.trim();
+        if (text === "") return; // No enviar si está vacío
+
+        addMessage(text, 'user'); // Añadir mensaje del usuario a la pantalla
+        userInput.value = ''; // Limpiar campo de texto
+        askIA(text); // Consultar a la IA
+    }
+
+    // Función para enviar una respuesta rápida desde los botones
+    function sendQuickReply(text) {
+        addMessage(`Objeción rápida: ${text}`, 'user'); // Añadir mensaje del usuario
+        askIA(text); // Consultar a la IA
+    }
+
+    // Función para manejar la tecla Enter
+    function handleKeyPress(event) {
+        if (event.key === 'Enter') {
+            sendMessage();
+        }
+    }
+
+    // Función para añadir mensajes a la interfaz
+    function addMessage(text, sender) {
+        const messageDiv = document.createElement('div');
+        messageDiv.classList.add('message');
+        
+        if (sender === 'user') {
+            messageDiv.classList.add('user-message');
+            messageDiv.innerHTML = `<span class="message-sender">Cliente dice:</span>${text}`;
+        } else {
+            messageDiv.classList.add('ai-message');
+            messageDiv.innerHTML = `<span class="message-sender">Cierre Sugerido:</span><strong>${text}</strong>`;
+        }
+
+        messagesContainer.appendChild(messageDiv);
+        scrollToBottom(); // Auto-scroll hacia abajo
+    }
+
+    // Función para hacer scroll automático al final del chat
+    function scrollToBottom() {
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    // === FUNCIÓN CLAVE: HABLAR CON TU SERVIDOR EN VERCEL ===
+    async function askIA(message) {
+        // Mostrar indicador de carga
+        typingIndicator.style.display = 'block';
+        scrollToBottom();
+
+        try {
+            // Hacemos la petición POST a tu función serverless /api/chat
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ message: message })
+            });
+
+            if (!response.ok) {
+                throw new Error('Error en la respuesta del servidor');
+            }
+
+            const data = await response.json();
+            
+            // Ocultar indicador de carga y añadir respuesta de la IA
+            typingIndicator.style.display = 'none';
+            addMessage(data.reply, 'ai');
+
+        } catch (error) {
+            console.error('Error:', error);
+            typingIndicator.style.display = 'none';
+            addMessage('Lo siento, hubo un error al conectar con la IA. Inténtalo de nuevo.', 'ai');
+        }
+    }
+</script>
+
+</body>
+</html>
